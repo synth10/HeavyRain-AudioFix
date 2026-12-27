@@ -1,0 +1,45 @@
+name: Build & Release dinput8.dll
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile dinput8.dll
+        run: |
+          cl /nologo /O2 /MT /EHsc /LD dinput8.cpp /Fe:dinput8.dll /link ole32.lib user32.lib
+
+      - name: Create ZIP archive
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dinput8.dll, README.txt, LICENSE -DestinationPath HeavyRain_AudioFix.zip
+          Get-FileHash HeavyRain_AudioFix.zip -Algorithm SHA256
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeavyRain_AudioFix
+          path: HeavyRain_AudioFix.zip
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: HeavyRain_AudioFix.zip
